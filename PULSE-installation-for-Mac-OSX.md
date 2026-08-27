@@ -1,0 +1,4 @@
+this repo is an install of the PULSE software mentioned in https://github.com/ww20hust/LongitudinalGeneration as described in https://www.nature.com/articles/s43588-026-01026-5
+
+"Multimodal models capable of imputing diverse data used in single-cell biology studies provide potential foundational opportunities in clinical practice. However, patient data uniquely comprise longitudinal mosaic measurements that reflect underlying physiological dynamics and exhibit temporal covariation, demanding a specialized approach. Here we present Patient Unified Longitudinal Signal Engine (PULSE), a longitudinal self-supervised framework that explicitly encodes personalized past states (historical paired modalities) to reconstruct full profiles from subsequent unpaired measurements, thus enhancing current visit multimodal alignment and generation. Applied to the UK Biobank, PULSE accurately generates metabolomic profiles and proteomic profiles from sparse routine blood tests."
+
