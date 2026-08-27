@@ -385,3 +385,76 @@ Also provide the exact commands needed to reproduce the entire experiment.
 Do not begin FHIR integration or transfer-entropy analysis until this baseline Movie-vs-Snapshot experiment is complete.
 
 The central result I’d watch first is not even the PCA plot. It is whether the same observations, in the correct order, predict the future better than those observations in shuffled order. If that survives a clean held-out test, we have our first empirical foothold for “movie information.”
+
+---
+
+## Results (2026-08-27)
+
+Completed. Code, README, and full writeup at
+[`experiments/movie_vs_snapshot/`](https://github.com/munnecke/PULSE/tree/main/experiments/movie_vs_snapshot)
+(commit `15eb5ae`); detailed report in
+[`RESULTS.md`](https://github.com/munnecke/PULSE/blob/main/experiments/movie_vs_snapshot/RESULTS.md).
+`pulse/` was not modified anywhere in this experiment. Config: 2000
+patients, 20 visits, hidden_dim=4, modality_a=32-D, modality_b=64-D,
+PULSE latent_dim=16/hidden_dim=128, 30 epochs, MPS. 300 held-out test
+patients throughout.
+
+**1-3. Ordered vs shuffled vs snapshot, and the size of the advantage.**
+Ordered history beats shuffled decisively: next-visit R² of 0.65-0.75
+(ordered) vs 0.01-0.06 (shuffled) — shuffling the identical observations,
+changing only visit order, collapses next-visit predictive power to
+almost nothing. Paired bootstrap on the per-patient error reduction:
+mean 0.70, 95% CI [0.61, 0.80], nowhere near zero. **This is the central
+result the framing above asked to watch first, and it survived the
+held-out test.**
+
+Ordered did *not* beat the snapshot-only baseline, though — the opposite:
+R² deficit of -0.09 to -0.14, CI on the error difference [-0.129, -0.101].
+Reported as a genuine negative result rather than hidden. Likely cause:
+extracting a "pure history" prediction from PULSE requires masking both
+modalities at the target visit, which is a rarely-seen input pattern
+during training (PULSE's active-masking curriculum guarantees at least
+one live modality per visit); the snapshot MLP, by contrast, was directly
+trained end-to-end for exactly this forecasting task. This confound does
+*not* affect the ordered-vs-shuffled result above, since both use the
+identical extraction mechanism.
+
+**4. Hidden-state recovery.** Strong: linear probe Z_t→S_t gets R²=0.962
+(ordered) vs 0.906 (shuffled) on held-out patients. Gap is largest on the
+most temporally-structured hidden dimensions (severity, secondary
+marker); near-zero on the pure-noise hidden dimension, as expected.
+
+**5. Latent velocity.** V_t = (Z_t-Z_{t-1})/Δt adds real but modest
+predictive power beyond position alone: R² 0.786→0.808 for predicting
+next S_t, 0.780→0.800 for next X_t. Biggest single-dimension gain is on
+the hidden "rate" dimension, as expected.
+
+**6. Temporal reversal.** Mixed picture: latent *position* is nearly
+direction-invariant (forward-vs-reversed distance at the same real visit
+is ~6x smaller than the distance between two unrelated visits), but the
+history-conditioned *forecast* is strongly asymmetric (forward MSE 0.286
+vs backward MSE 0.921, ~3.2x worse) — plausibly reflecting real
+irreversibility in the synthetic dynamics (e.g. exponential recovery)
+as much as anything the model specifically learned. Velocity direction
+itself is largely preserved under reversal (cosine similarity 0.92).
+
+**7. PCA coherence.** Partial, not unstructured clouds: oscillation
+patients trace visible loops, abrupt-deterioration-recovery patients
+show a clear spike-and-return. Most striking: the same 18 patients'
+latent trajectories plotted ordered vs shuffled side by side on an
+identical PCA basis — smooth directed paths vs visibly chaotic
+criss-crossing, obvious by eye.
+
+**8. Source changes required: none.** The "predict from pure history"
+mechanism reuses `PulseModel.forward()`'s existing fallback behavior
+(append a fully-missing placeholder visit; `compute_visit_state_dynamic`
+already handles the zero-current-modality case). The snapshot baseline
+is a small separate module, not part of `pulse/`.
+
+**9. Next experiment.** Priority: resolve the ordered-vs-snapshot
+confound (e.g. compare in latent space, predicted Ẑ_{t+1} vs actual
+encoded Z_{t+1}, rather than through the decoder) before trusting that
+specific comparison. The three preconditions this milestone set for
+transfer-entropy work are now satisfied (order matters, hidden state is
+recoverable, velocity adds information) — that's next per the original
+framing above.
